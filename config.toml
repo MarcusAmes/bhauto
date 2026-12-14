@@ -1,0 +1,30 @@
+# bhauto settings. These values apply when an instance is *created*; existing instances
+# keep the values they were created with (stored in projects/<name>/project.json).
+
+# BloodHound web login (username is always "admin").
+# BloodHound requires 12+ chars with upper, lower, digit and special character.
+# Single quotes (') are not allowed.
+admin_password = "BLSP@ssw0rd!"
+
+# Neo4j login for the bolt port (username "neo4j"). Letters/digits/-_ only,
+# because it is embedded in a connection URL.
+neo4j_password = "bloodhoundcommunityedition"
+
+# BloodHound CE image tag for new instances: "latest", "edge", or a version like "9.11.0" or "9" (no leading v).
+bloodhound_tag = "latest"
+
+# Address the ports are published on. 127.0.0.1 keeps instances local-only;
+# use "0.0.0.0" to expose them on the network.
+bind_host = "127.0.0.1"
+
+# First port tried for each service; bhauto picks the next free one per instance.
+[base_ports]
+web = 8080
+bolt = 7687
+neo4j_http = 7474
+
+# Extra BloodHound settings
+[bloodhound]
+disable_cypher_complexity_limit = false
+enable_cypher_mutations = false
+graph_query_memory_limit = 2  # GiB, 0 = unlimited

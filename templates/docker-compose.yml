@@ -1,0 +1,68 @@
+# Based on the official BloodHound CE example (Apache-2.0, SpecterOps):
+# https://github.com/SpecterOps/BloodHound/tree/main/examples/docker-compose
+#
+# bhauto copies this file into projects/<name>/ when an instance is created and
+# writes a matching .env next to it. All per-instance values come from that .env.
+# Editing this template only affects instances created afterwards.
+
+services:
+  app-db:
+    image: docker.io/library/postgres:18
+    environment:
+      - PGUSER=${POSTGRES_USER}
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB} -h 127.0.0.1 -p 5432"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  graph-db:
+    image: docker.io/library/neo4j:4.4.42
+    environment:
+      - NEO4J_AUTH=neo4j/${NEO4J_PASSWORD}
+      - NEO4J_dbms_allow__upgrade=true
+    ports:
+      - ${BIND_HOST}:${BOLT_PORT}:7687
+      - ${BIND_HOST}:${NEO4J_HTTP_PORT}:7474
+    volumes:
+      - neo4j-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -O /dev/null -q http://localhost:7474 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  bloodhound:
+    image: docker.io/specterops/bloodhound:${BLOODHOUND_TAG}
+    environment:
+      - bhe_database_connection=user=${POSTGRES_USER} password=${POSTGRES_PASSWORD} dbname=${POSTGRES_DB} host=app-db
+      - bhe_neo4j_connection=neo4j://neo4j:${NEO4J_PASSWORD}@graph-db:7687/
+      - bhe_graph_driver=neo4j
+      - bhe_root_url=${ROOT_URL}
+      - bhe_default_admin_principal_name=admin
+      - bhe_default_admin_password=${ADMIN_PASSWORD}
+      - bhe_default_admin_expire_now=false
+      - bhe_disable_cypher_complexity_limit=${DISABLE_CYPHER_COMPLEXITY_LIMIT}
+      - bhe_enable_cypher_mutations=${ENABLE_CYPHER_MUTATIONS}
+      - bhe_graph_query_memory_limit=${GRAPH_QUERY_MEMORY_LIMIT}
+    ports:
+      - ${BIND_HOST}:${WEB_PORT}:8080
+    depends_on:
+      app-db:
+        condition: service_healthy
+      graph-db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  neo4j-data:
+  postgres-data:
