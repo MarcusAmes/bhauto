@@ -17,6 +17,11 @@ bloodhound_tag = "latest"
 # use "0.0.0.0" to expose them on the network.
 bind_host = "127.0.0.1"
 
+# Start instances automatically with Docker (e.g. after a reboot). Each running instance
+# holds Neo4j (Java) + Postgres in memory, so this is off by default.
+# Change per instance with: bhauto.py set <name> --autostart on|off
+autostart = false
+
 # First port tried for each service; bhauto picks the next free one per instance.
 [base_ports]
 web = 8080
@@ -28,3 +33,9 @@ neo4j_http = 7474
 disable_cypher_complexity_limit = false
 enable_cypher_mutations = false
 graph_query_memory_limit = 2  # GiB, 0 = unlimited
+
+# Neo4j memory for new instances, e.g. "4G" or "512m". Empty = Neo4j's defaults.
+# Raise these for big domains; change per instance with: bhauto.py set <name> --neo4j-heap 4G
+[neo4j]
+heap = ""
+pagecache = ""

@@ -21,7 +21,7 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
-    restart: unless-stopped
+    restart: ${RESTART_POLICY}
 
   graph-db:
     image: docker.io/library/neo4j:4.4.42
@@ -39,7 +39,7 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
-    restart: unless-stopped
+    restart: ${RESTART_POLICY}
 
   bloodhound:
     image: docker.io/specterops/bloodhound:${BLOODHOUND_TAG}
@@ -61,7 +61,7 @@ services:
         condition: service_healthy
       graph-db:
         condition: service_healthy
-    restart: unless-stopped
+    restart: ${RESTART_POLICY}
 
 volumes:
   neo4j-data:

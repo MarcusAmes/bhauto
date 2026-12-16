@@ -2,7 +2,7 @@
 
 Run as many isolated BloodHound CE instances as you want, side by side, with one command each.
 Every instance gets its own containers, volumes and free ports, and keeps its data across
-stop/start/restart and reboots until you delete it.
+stop/start/restart until you delete it, and can be backed up to a single file.
 
 Inspired by [bloodhound-automation](https://github.com/Tanguy-Boisset/bloodhound-automation).
 
@@ -14,7 +14,7 @@ If Docker is missing, not running, or your user can't access it, bhauto says so 
 
 `config.toml` (committed, it's only for local instances) holds the default admin password
 (`BLSP@ssw0rd!`), the neo4j password, the image tag for new instances, the bind address
-(127.0.0.1 by default) and the base ports.
+(127.0.0.1 by default), the base ports, whether new instances autostart, and Neo4j memory.
 
 ## Usage
 
@@ -33,13 +33,20 @@ If Docker is missing, not running, or your user can't access it, bhauto says so 
 ./bhauto.py logs acme bloodhound -f
 ./bhauto.py open acme                # web UI in your browser
 
+./bhauto.py backup acme              # stops it briefly, writes backups/acme-<date>.tar
+./bhauto.py restore backups/acme-20261214-173301.tar --name acme-copy
+
+./bhauto.py set acme --neo4j-heap 4G --neo4j-pagecache 4G   # more memory for big domains
+./bhauto.py set acme --autostart on   # start with Docker / after reboots (then: restart acme)
+
 ./bhauto.py upgrade acme             # pull latest and move this instance to it
 ./bhauto.py upgrade acme --tag 8     # or a specific version
 ./bhauto.py delete acme              # removes containers AND volumes (asks first)
 ```
 
 Common `create` options: `--tag 9.11.0`, `--password ...`, `--host 0.0.0.0`,
-`--web-port/--bolt-port/--neo4j-http-port`, `--no-start`.
+`--web-port/--bolt-port/--neo4j-http-port`, `--autostart on|off`, `--neo4j-heap/--neo4j-pagecache`,
+`--no-start`.
 
 ## How it works
 
@@ -51,12 +58,20 @@ Common `create` options: `--tag 9.11.0`, `--password ...`, `--host 0.0.0.0`,
   instances stay reserved. If something else has taken one, `start <name> --new-ports` picks new ones.
 - The admin password is set through BloodHound's `bhe_default_admin_password`, so there is
   no log scraping or forced password reset.
+- **The admin password never expires.** BloodHound expires passwords after 90 days, and an
+  expired password blocks the API (so `upload`/`clear` would break). On every start bhauto sets
+  the admin's expiry to 9999 and the expiry window to 100 years in the instance's database.
 - After an instance first starts on `latest`, it is **pinned** to the exact version it got
   (e.g. `9.11.0`). Instances share docker's image tags, so without pinning, upgrading one
   instance would silently upgrade every other `latest` instance on its next start. Only
   `upgrade` changes an instance's version.
-- Containers use `restart: unless-stopped`: running instances come back after a reboot, and
-  stopped ones stay stopped.
+- Autostart is off by default (each instance holds Neo4j + Postgres in memory). With
+  `--autostart on` an instance uses `restart: unless-stopped` and comes back after reboots.
+- Neo4j memory settings go into a generated `docker-compose.override.yml` in the instance folder.
+- Uploads are streamed from disk, so multi-GB collections don't need that much RAM.
+- A backup (`backups/<name>-<date>.tar`, readable only by you since it holds the passwords) contains
+  the instance's settings, its compose file and both database volumes. `restore` recreates it,
+  on its original ports if they're free.
 
 ## Upgrading notes
 
